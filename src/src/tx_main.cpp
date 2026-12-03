@@ -1387,12 +1387,38 @@ static void setupBindingFromConfig()
 #elif PLATFORM_ESP8266
     wifi_get_macaddr(STATION_IF, UID);
 #elif PLATFORM_STM32
-    UID[0] = (uint8_t)HAL_GetUIDw0();
-    UID[1] = (uint8_t)(HAL_GetUIDw0() >> 8);
-    UID[2] = (uint8_t)HAL_GetUIDw1();
-    UID[3] = (uint8_t)(HAL_GetUIDw1() >> 8);
-    UID[4] = (uint8_t)HAL_GetUIDw2();
-    UID[5] = (uint8_t)(HAL_GetUIDw2() >> 8);
+    const uint32_t hardwareUid[3] = {
+      HAL_GetUIDw0(),
+      HAL_GetUIDw1(),
+      HAL_GetUIDw2()
+    };
+
+    uint32_t uidHash = 0U;
+    
+    for (uint32_t word : hardwareUid)
+    {
+        word *= 0xcc9e2d51U;
+        word = (word << 15) | (word >> 17);
+        word *= 0x1b873593U;
+        
+        uidHash ^= word;
+        uidHash = (uidHash << 13) | (uidHash >> 19);
+        uidHash = uidHash * 5U + 0xe6546b64U;
+    }
+
+    uidHash ^= (uint32_t)sizeof(hardwareUid);
+    uidHash ^= uidHash >> 16;
+    uidHash *= 0x85ebca6bU;
+    uidHash ^= uidHash >> 13;
+    uidHash *= 0xc2b2ae35U;
+    uidHash ^= uidHash >> 16;
+
+    UID[0] = (uint8_t) hardwareUid[0];
+    UID[1] = (uint8_t) (hardwareUid[0] >> 8);
+    UID[2] = (uint8_t) uidHash;
+    UID[3] = (uint8_t) (uidHash >> 8);
+    UID[4] = (uint8_t) (uidHash >> 16);
+    UID[5] = (uint8_t) (uidHash >> 24);
 #endif
   }
 
